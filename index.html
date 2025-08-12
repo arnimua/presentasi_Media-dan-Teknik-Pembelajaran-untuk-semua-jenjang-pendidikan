@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Presentasi Interaktif: Media & Teknik Pembelajaran Koding</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Roboto:wght@300;400;700&display=swap" rel="stylesheet">
+    <style>
+        /* Pengaturan Font dan Gaya Dasar */
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: #0a0a0a;
+            color: #e0e0e0;
+            overflow: hidden;
+        }
+
+        h1, h2, h3 {
+            font-family: 'Orbitron', sans-serif;
+            text-shadow: 0 0 5px #00aaff, 0 0 10px #00aaff;
+        }
+
+        /* Latar Belakang Partikel Animasi */
+        #particle-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+        }
+
+        /* Efek Glassmorphism */
+        .glass-card {
+            background: rgba(10, 10, 10, 0.4);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 1rem;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .glass-card:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 12px 40px 0 rgba(0, 170, 255, 0.5);
+        }
+
+        /* Pengelolaan Slide */
+        .slide {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            padding: 2rem 5rem 5rem 5rem;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.7s ease-in-out, visibility 0.7s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            z-index: 2;
+        }
+        .active-slide {
+            opacity: 1;
+            visibility: visible;
+            z-index: 3;
+        }
+
+        /* Animasi Konten Slide */
+        .slide-content {
+            opacity: 0;
+            transform: translateY(30px);
+            animation: fadeInFromBottom 0.8s ease-in-out 0.3s forwards;
+        }
+        @keyframes fadeInFromBottom {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        /* Latar Belakang Gradien untuk Slide */
+        .gradient-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            opacity: 0;
+            transition: opacity 0.7s ease-in-out;
+        }
+        .gradient-1 { background: radial-gradient(circle, rgba(28,0,36,0.3) 0%, rgba(5,6,38,0.5) 100%); }
+        .gradient-2 { background: radial-gradient(circle, rgba(36,10,0,0.3) 0%, rgba(38,25,5,0.5) 100%); }
+        .gradient-3 { background: radial-gradient(circle, rgba(0,36,25,0.3) 0%, rgba(5,38,36,0.5) 100%); }
+        .gradient-4 { background: radial-gradient(circle, rgba(36,0,32,0.3) 0%, rgba(38,5,19,0.5) 100%); }
+        .gradient-5 { background: radial-gradient(circle, rgba(0,25,36,0.3) 0%, rgba(5,29,38,0.5) 100%); }
+        .active-gradient {
+            opacity: 1;
+        }
+
+        /* Scrollbar Kustom untuk Modal */
+        .modal-content::-webkit-scrollbar { width: 8px; }
+        .modal-content::-webkit-scrollbar-track { background: rgba(255,255,255,0.1); border-radius: 10px; }
+        .modal-content::-webkit-scrollbar-thumb { background: rgba(0, 170, 255, 0.6); border-radius: 10px; }
+        .modal-content::-webkit-scrollbar-thumb:hover { background: rgba(0, 170, 255, 1); }
+
+        /* Gaya Kuis */
+        .quiz-option {
+            transition: background-color 0.3s, transform 0.2s;
+        }
+        .quiz-option.correct {
+            background-color: rgba(4, 120, 87, 0.7); /* Hijau */
+            border-color: rgba(5, 150, 105, 1);
+        }
+        .quiz-option.incorrect {
+            background-color: rgba(153, 27, 27, 0.7); /* Merah */
+            border-color: rgba(220, 38, 38, 1);
+        }
+        .quiz-option:not(.disabled):hover {
+            transform: scale(1.03);
+            background-color: rgba(255, 255, 255, 0.2);
+        }
+        .disabled {
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="bg-black">
+
+    <!-- Latar Belakang Partikel -->
+    <canvas id="particle-canvas"></canvas>
+
+    <!-- Lapisan Gradien -->
+    <div id="gradient-container"></div>
+
+    <!-- UI Persisten -->
+    <div id="persistent-ui" class="fixed top-0 left-0 w-full p-6 z-10 transition-opacity duration-500">
+        <!-- Progress Bar -->
+        <div class="w-full bg-gray-700 rounded-full h-2.5 mb-4">
+            <div id="progress-bar" class="bg-cyan-400 h-2.5 rounded-full" style="width: 0%; transition: width 0.5s ease-in-out;"></div>
+        </div>
+        <!-- Kontrol Atas -->
+        <div class="flex justify-between items-center">
+            <button id="home-btn" class="glass-card p-3 rounded-full hover:bg-cyan-500/50 transition-all">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+            </button>
+            <span id="slide-counter" class="glass-card text-lg font-bold px-4 py-2">0 / 0</span>
+            <button id="glossary-btn" class="glass-card p-3 rounded-full hover:bg-cyan-500/50 transition-all">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path></svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- Navigasi Slide -->
+    <button id="prev-btn" class="fixed left-5 top-1/2 -translate-y-1/2 glass-card p-4 z-20 hover:bg-cyan-500/50 transition-all">
+        <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"></path></svg>
+    </button>
+    <button id="next-btn" class="fixed right-5 top-1/2 -translate-y-1/2 glass-card p-4 z-20 hover:bg-cyan-500/50 transition-all">
+        <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg>
+    </button>
+
+    <!-- Kontainer Slide -->
+    <main id="presentation-container">
+        <!-- Slide 0: Judul -->
+        <div id="slide-0" class="slide active-slide">
+            <div class="slide-content text-center">
+                <h1 class="text-6xl md:text-7xl font-bold tracking-widest text-cyan-400">MEDIA & TEKNIK PEMBELAJARAN KODING</h1>
+                <p class="text-2xl md:text-3xl mt-4 text-gray-300">Kerangka Kerja Universal untuk Pendidikan di Indonesia</p>
+                <p class="mt-12 text-xl text-gray-400">Berdasarkan analisis oleh AI</p>
+                 <button onclick="goToSlide(1)" class="mt-8 glass-card text-2xl px-8 py-4 font-bold hover:bg-cyan-400/50 transition-colors">Mulai</button>
+            </div>
+        </div>
+
+        <!-- Slide 1: Menu Utama -->
+        <div id="slide-1" class="slide">
+            <div class="slide-content text-center w-full">
+                <h2 class="text-5xl mb-12">Peta Pembelajaran</h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-6xl mx-auto">
+                    <div class="glass-card p-8 cursor-pointer" onclick="goToSlide(2)">
+                        <h3 class="text-3xl text-cyan-400">Bab 1</h3>
+                        <p class="mt-4 text-xl">Filosofi & Jenjang SD</p>
+                    </div>
+                    <div class="glass-card p-8 cursor-pointer" onclick="goToSlide(8)">
+                        <h3 class="text-3xl text-cyan-400">Bab 2</h3>
+                        <p class="mt-4 text-xl">Jenjang SMP & SMA</p>
+                    </div>
+                    <div class="glass-card p-8 cursor-pointer" onclick="goToSlide(14)">
+                        <h3 class="text-3xl text-cyan-400">Bab 3</h3>
+                        <p class="mt-4 text-xl">Rekomendasi Universal</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- BAB 1: FILOSOFI & JENJANG SD -->
+        <div id="slide-2" class="slide">
+            <div class="slide-content text-center">
+                <h3 class="text-2xl text-cyan-400">Bab 1</h3>
+                <h2 class="text-6xl mt-2">Fondasi: Filosofi & Jenjang SD</h2>
+            </div>
+        </div>
+
+        <div id="slide-3" class="slide">
+            <div class="slide-content w-full max-w-5xl">
+                <h2 class="text-4xl text-center mb-8">Filosofi Inti Universal</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="glass-card p-6 cursor-pointer" onclick="openModal('modal-filosofi-ct')">
+                        <h3 class="text-2xl text-cyan-300">Berpikir Komputasional</h3>
+                        <p class="mt-2 text-gray-300">Mengasah cara berpikir terstruktur untuk memecahkan masalah.</p>
+                    </div>
+                    <div class="glass-card p-6 cursor-pointer" onclick="openModal('modal-filosofi-lfhc')">
+                        <h3 class="text-2xl text-cyan-300">Low Floor, High Ceiling</h3>
+                        <p class="mt-2 text-gray-300">Mudah untuk pemula, menantang untuk yang mahir.</p>
+                    </div>
+                    <div class="glass-card p-6 cursor-pointer" onclick="openModal('modal-filosofi-pbl')">
+                        <h3 class="text-2xl text-cyan-300">Project-Based Learning</h3>
+                        <p class="mt-2 text-gray-300">Belajar dengan menciptakan sesuatu yang nyata dan relevan.</p>
+                    </div>
+                    <div class="glass-card p-6 cursor-pointer" onclick="openModal('modal-filosofi-gami')">
+                        <h3 class="text-2xl text-cyan-300">Gamifikasi & Narasi</h3>
+                        <p class="mt-2 text-gray-300">Meningkatkan motivasi melalui elemen permainan dan cerita.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="slide-4" class="slide">
+            <div class="slide-content w-full max-w-5xl">
+                <h2 class="text-4xl text-center mb-8">Jenjang SD: Logika & Kreativitas</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="glass-card p-6 cursor-pointer" onclick="openModal('modal-sd-media')">
+                        <h3 class="text-2xl text-cyan-300">Media Pembelajaran</h3>
+                        <p class="mt-2 text-gray-300">Unplugged Activities, Koding Blok Visual, dan Robotika Edukasi.</p>
+                    </div>
+                    <div class="glass-card p-6 cursor-pointer" onclick="openModal('modal-sd-teknik')">
+                        <h3 class="text-2xl text-cyan-300">Teknik Pembelajaran</h3>
+                        <p class="mt-2 text-gray-300">Storytelling, Eksplorasi Terbimbing, dan Show and Tell.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="slide-5" class="slide">
+            <div class="slide-content w-full max-w-4xl">
+                <h2 class="text-4xl text-center mb-8">Kuis Bab 1</h2>
+                <div class="glass-card p-8">
+                    <p class="text-xl mb-4">Metode pembelajaran koding yang tidak memerlukan komputer dan fokus pada konsep berpikir disebut...</p>
+                    <div id="quiz1-options" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <button class="quiz-option glass-card p-4 text-lg" onclick="checkAnswer('quiz1', 'A')">A. Unplugged Activities</button>
+                        <button class="quiz-option glass-card p-4 text-lg" onclick="checkAnswer('quiz1', 'B')">B. Block-Based Coding</button>
+                        <button class="quiz-option glass-card p-4 text-lg" onclick="checkAnswer('quiz1', 'C')">C. Pair Programming</button>
+                        <button class="quiz-option glass-card p-4 text-lg" onclick="checkAnswer('quiz1', 'D')">D. Hackathon</button>
+                    </div>
+                    <p id="feedback-quiz1" class="text-center mt-4 h-6"></p>
+                </div>
+            </div>
+        </div>
+        
+        <div id="slide-6" class="slide">
+            <div class="slide-content w-full max-w-4xl">
+                <h2 class="text-4xl text-center mb-8">Tugas Bab 1</h2>
+                <div class="glass-card p-8 text-lg text-left">
+                    <p class="font-bold text-cyan-300 text-2xl mb-4">Tantangan Kreatif!</p>
+                    <ol class="list-decimal list-inside space-y-3">
+                        <li>Rancang sebuah permainan "Robot Manusia" (aktivitas unplugged) untuk mengajarkan konsep "urutan perintah" (sequence) kepada siswa kelas 2 SD.</li>
+                        <li>Buat sebuah cerita pendek di ScratchJr yang memiliki awal, tengah, dan akhir, di mana karakter utamanya harus menyelesaikan sebuah tantangan sederhana.</li>
+                    </ol>
+                </div>
+            </div>
+        </div>
+
+        <div id="slide-7" class="slide">
+            <div class="slide-content text-center">
+                <h2 class="text-6xl">Kerja Bagus!</h2>
+                <p class="text-2xl mt-4">Bab 1 Selesai. Fondasi telah diletakkan.</p>
+            </div>
+        </div>
+
+        <!-- BAB 2: JENJANG SMP & SMA -->
+        <div id="slide-8" class="slide">
+            <div class="slide-content text-center">
+                <h3 class="text-2xl text-cyan-400">Bab 2</h3>
+                <h2 class="text-6xl mt-2">Transisi & Pendalaman: Jenjang SMP & SMA</h2>
+            </div>
+        </div>
+
+        <div id="slide-9" class="slide">
+            <div class="slide-content w-full max-w-5xl">
+                <h2 class="text-4xl text-center mb-8">Jenjang SMP: Transisi & Aplikasi</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="glass-card p-6 cursor-pointer" onclick="openModal('modal-smp-media')">
+                        <h3 class="text-2xl text-cyan-300">Media Pembelajaran</h3>
+                        <p class="mt-2 text-gray-300">Scratch, Micro:bit, Python (Turtle), dan App Inventor.</p>
+                    </div>
+                    <div class="glass-card p-6 cursor-pointer" onclick="openModal('modal-smp-teknik')">
+                        <h3 class="text-2xl text-cyan-300">Teknik Pembelajaran</h3>
+                        <p class="mt-2 text-gray-300">Project-Based Learning, Pair Programming, dan Debugging Challenge.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div id="slide-10" class="slide">
+            <div class="slide-content w-full max-w-5xl">
+                <h2 class="text-4xl text-center mb-8">Jenjang SMA: Pendalaman & Spesialisasi</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="glass-card p-6 cursor-pointer" onclick="openModal('modal-sma-media')">
+                        <h3 class="text-2xl text-cyan-300">Media Pembelajaran</h3>
+                        <p class="mt-2 text-gray-300">Python, JavaScript, VS Code, Git/GitHub, dan API.</p>
+                    </div>
+                    <div class="glass-card p-6 cursor-pointer" onclick="openModal('modal-sma-teknik')">
+                        <h3 class="text-2xl text-cyan-300">Teknik Pembelajaran</h3>
+                        <p class="mt-2 text-gray-300">Hackathon, Studi Kasus, dan koneksi Lintas Mata Pelajaran.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="slide-11" class="slide">
+            <div class="slide-content w-full max-w-4xl">
+                <h2 class="text-4xl text-center mb-8">Kuis Bab 2</h2>
+                <div class="glass-card p-8">
+                    <p class="text-xl mb-4">Teknik di mana dua siswa bekerja sama di satu komputer, satu sebagai 'pengemudi' (mengetik) dan satu sebagai 'navigator' (berpikir), disebut...</p>
+                    <div id="quiz2-options" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <button class="quiz-option glass-card p-4 text-lg" onclick="checkAnswer('quiz2', 'A')">A. Hackathon</button>
+                        <button class="quiz-option glass-card p-4 text-lg" onclick="checkAnswer('quiz2', 'B')">B. Debugging Challenge</button>
+                        <button class="quiz-option glass-card p-4 text-lg" onclick="checkAnswer('quiz2', 'C')">C. Pair Programming</button>
+                        <button class="quiz-option glass-card p-4 text-lg" onclick="checkAnswer('quiz2', 'D')">D. Project-Based Learning</button>
+                    </div>
+                    <p id="feedback-quiz2" class="text-center mt-4 h-6"></p>
+                </div>
+            </div>
+        </div>
+
+        <div id="slide-12" class="slide">
+             <div class="slide-content w-full max-w-4xl">
+                <h2 class="text-4xl text-center mb-8">Tugas Bab 2</h2>
+                <div class="glass-card p-8 text-lg text-left">
+                    <p class="font-bold text-cyan-300 text-2xl mb-4">Rancang Proyekmu!</p>
+                    <ol class="list-decimal list-inside space-y-3">
+                        <li>Untuk tingkat SMP: Buatlah konsep sebuah aplikasi mobile sederhana menggunakan MIT App Inventor yang dapat membantu siswa mengatur jadwal pelajaran.</li>
+                        <li>Untuk tingkat SMA: Berikan ide untuk sebuah proyek koding yang menghubungkan mata pelajaran Fisika dan Pemrograman (contoh: membuat simulasi gerak parabola menggunakan Python).</li>
+                    </ol>
+                </div>
+            </div>
+        </div>
+
+        <div id="slide-13" class="slide">
+            <div class="slide-content text-center">
+                <h2 class="text-6xl">Luar Biasa!</h2>
+                <p class="text-2xl mt-4">Anda siap untuk melihat gambaran yang lebih besar.</p>
+            </div>
+        </div>
+
+        <!-- BAB 3: REKOMENDASI -->
+        <div id="slide-14" class="slide">
+            <div class="slide-content text-center">
+                <h3 class="text-2xl text-cyan-400">Bab 3</h3>
+                <h2 class="text-6xl mt-2">Rekomendasi Universal</h2>
+            </div>
+        </div>
+
+        <div id="slide-15" class="slide">
+            <div class="slide-content w-full max-w-6xl">
+                <h2 class="text-4xl text-center mb-8">Untuk Pemerintah & Pendidik</h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="glass-card p-6 cursor-pointer" onclick="openModal('modal-rek-guru')">
+                        <h3 class="text-2xl text-cyan-300">Pelatihan Guru</h3>
+                        <p class="mt-2 text-gray-300">Faktor penentu keberhasilan nomor satu.</p>
+                    </div>
+                    <div class="glass-card p-6 cursor-pointer" onclick="openModal('modal-rek-kurikulum')">
+                        <h3 class="text-2xl text-cyan-300">Kurikulum Fleksibel</h3>
+                        <p class="mt-2 text-gray-300">Fokus pada konsep, bukan hafalan sintaks.</p>
+                    </div>
+                    <div class="glass-card p-6 cursor-pointer" onclick="openModal('modal-rek-akses')">
+                        <h3 class="text-2xl text-cyan-300">Akses & Infrastruktur</h3>
+                        <p class="mt-2 text-gray-300">Wajib menyertakan modul unplugged learning.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div id="slide-16" class="slide">
+            <div class="slide-content w-full max-w-4xl">
+                <h2 class="text-4xl text-center mb-8">Kuis Bab 3</h2>
+                <div class="glass-card p-8">
+                    <p class="text-xl mb-4">Menurut materi, paradigma penilaian koding seharusnya berfokus pada...</p>
+                    <div id="quiz3-options" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <button class="quiz-option glass-card p-4 text-lg" onclick="checkAnswer('quiz3', 'A')">A. Tes pilihan ganda tentang sintaks</button>
+                        <button class="quiz-option glass-card p-4 text-lg" onclick="checkAnswer('quiz3', 'B')">B. Kecepatan mengetik kode</button>
+                        <button class="quiz-option glass-card p-4 text-lg" onclick="checkAnswer('quiz3', 'C')">C. Portofolio proyek dan pemecahan masalah</button>
+                        <button class="quiz-option glass-card p-4 text-lg" onclick="checkAnswer('quiz3', 'D')">D. Menghafal algoritma</button>
+                    </div>
+                    <p id="feedback-quiz3" class="text-center mt-4 h-6"></p>
+                </div>
+            </div>
+        </div>
+
+        <div id="slide-17" class="slide">
+            <div class="slide-content text-center">
+                <h2 class="text-6xl">Presentasi Selesai</h2>
+                <p class="text-2xl mt-4">Terima kasih telah mengikuti perjalanan ini.</p>
+                <p class="mt-8 text-xl text-gray-300">Mari bersama membangun generasi yang tidak hanya menggunakan teknologi, tetapi juga mampu menciptakannya.</p>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Modal Container -->
+    <div id="modal-container" class="fixed inset-0 bg-black bg-opacity-70 z-30 flex justify-center items-center p-4 hidden" onclick="closeAllModals()">
+        <!-- Modal Filosofi -->
+        <div id="modal-filosofi-ct" class="modal-item glass-card w-full max-w-3xl h-full max-h-[80vh] p-8 hidden" onclick="event.stopPropagation()">
+            <h2 class="text-3xl text-cyan-400 mb-6">Fokus: Berpikir Komputasional</h2>
+            <div class="modal-content overflow-y-auto h-[calc(100%-6rem)] pr-4 text-lg space-y-4">
+                <p>Tujuan utamanya bukan menghafal kode, tetapi mengasah cara berpikir yang terstruktur untuk memecahkan masalah. Ini mencakup:</p>
+                <ul class="list-disc list-inside space-y-2">
+                    <li><b>Dekomposisi:</b> Memecah masalah besar menjadi bagian-bagian kecil yang lebih mudah dikelola.</li>
+                    <li><b>Pengenalan Pola:</b> Mencari kesamaan atau tren dalam data untuk membuat solusi lebih efisien.</li>
+                    <li><b>Abstraksi:</b> Fokus pada informasi yang penting dan mengabaikan detail yang tidak relevan.</li>
+                    <li><b>Algoritma:</b> Merancang langkah-langkah solusi secara berurutan dan logis.</li>
+                </ul>
+            </div>
+        </div>
+        <div id="modal-filosofi-lfhc" class="modal-item glass-card w-full max-w-3xl h-full max-h-[80vh] p-8 hidden" onclick="event.stopPropagation()">
+            <h2 class="text-3xl text-cyan-400 mb-6">Prinsip: Lantai Rendah, Langit-Langit Tinggi</h2>
+            <div class="modal-content overflow-y-auto h-[calc(100%-6rem)] pr-4 text-lg space-y-4">
+                <p>Media pembelajaran yang baik harus memenuhi dua kriteria ini:</p>
+                <ul class="list-disc list-inside space-y-2">
+                    <li><b>Lantai Rendah (Low Floor):</b> Mudah untuk dimulai oleh pemula absolut tanpa hambatan yang berarti. Siswa bisa langsung mencoba dan melihat hasil.</li>
+                    <li><b>Langit-Langit Tinggi (High Ceiling):</b> Memungkinkan eksplorasi untuk membuat proyek yang sangat kompleks dan canggih bagi siswa yang lebih mahir. Tidak ada batasan kreativitas.</li>
+                </ul>
+                 <p>Contohnya adalah Scratch: seorang anak bisa membuat animasi sederhana dalam beberapa menit, tetapi pengguna yang ahli bisa membuat game yang sangat rumit.</p>
+            </div>
+        </div>
+        <div id="modal-filosofi-pbl" class="modal-item glass-card w-full max-w-3xl h-full max-h-[80vh] p-8 hidden" onclick="event.stopPropagation()">
+            <h2 class="text-3xl text-cyan-400 mb-6">Pendekatan: Pembelajaran Berbasis Proyek & Masalah</h2>
+            <div class="modal-content overflow-y-auto h-[calc(100%-6rem)] pr-4 text-lg space-y-4">
+                <p>Siswa belajar paling efektif ketika mereka terlibat dalam proses menciptakan sesuatu yang nyata dan relevan bagi mereka. Daripada hanya mengerjakan latihan soal, mereka diberi tugas untuk membangun sebuah proyek.</p>
+                <p>Contohnya bisa berupa:</p>
+                 <ul class="list-disc list-inside space-y-2">
+                    <li>Membuat game sederhana.</li>
+                    <li>Merancang sebuah animasi atau cerita interaktif.</li>
+                    <li>Membangun situs web pribadi.</li>
+                    <li>Mencari solusi untuk masalah di lingkungan sekitar menggunakan teknologi.</li>
+                </ul>
+                <p>Pendekatan ini meningkatkan motivasi, pemahaman mendalam, dan kemampuan memecahkan masalah di dunia nyata.</p>
+            </div>
+        </div>
+        <div id="modal-filosofi-gami" class="modal-item glass-card w-full max-w-3xl h-full max-h-[80vh] p-8 hidden" onclick="event.stopPropagation()">
+            <h2 class="text-3xl text-cyan-400 mb-6">Elemen: Gamifikasi & Narasi</h2>
+            <div class="modal-content overflow-y-auto h-[calc(100%-6rem)] pr-4 text-lg space-y-4">
+                <p>Mengubah proses belajar menjadi seperti permainan (gamifikasi) atau membungkusnya dalam sebuah cerita (narasi) dapat meningkatkan keterlibatan dan motivasi siswa secara drastis, terutama di tingkat SD dan SMP.</p>
+                <p>Ini bisa berupa:</p>
+                 <ul class="list-disc list-inside space-y-2">
+                    <li>Memberikan poin, lencana (badges), atau papan peringkat (leaderboards).</li>
+                    <li>Menyajikan tantangan koding sebagai "misi" atau "quest" dalam sebuah cerita.</li>
+                    <li>Menggunakan karakter dan alur cerita yang menarik, misalnya "Bantu astronot ini memprogram roketnya untuk mencapai Mars!".</li>
+                </ul>
+            </div>
+        </div>
+        
+        <!-- Modal SD -->
+        <div id="modal-sd-media" class="modal-item glass-card w-full max-w-3xl h-full max-h-[80vh] p-8 hidden" onclick="event.stopPropagation()">
+            <h2 class="text-3xl text-cyan-400 mb-6">Media untuk Jenjang SD</h2>
+            <div class="modal-content overflow-y-auto h-[calc(100%-6rem)] pr-4 text-lg space-y-4">
+                <h3 class="text-2xl font-bold text-cyan-300">1. Pembelajaran Tanpa Komputer (Unplugged Activities)</h3>
+                <p>Fondasi terpenting untuk mengajarkan konsep logika tanpa teknologi. Contoh: permainan "Robot Manusia", menyusun kartu perintah.</p>
+                <h3 class="text-2xl font-bold text-cyan-300 mt-4">2. Platform Koding Berbasis Blok Visual</h3>
+                <p>Menyusun blok perintah seperti puzzle, menghilangkan frustrasi salah ketik. Contoh: ScratchJr, Code.org, Lightbot.</p>
+                <h3 class="text-2xl font-bold text-cyan-300 mt-4">3. Robotika Edukasi Dasar</h3>
+                <p>Memberikan wujud fisik pada kode. Siswa memprogram robot untuk bergerak atau merespons sensor. Contoh: LEGO WeDo, Bee-Bot, mBot.</p>
+            </div>
+        </div>
+        <div id="modal-sd-teknik" class="modal-item glass-card w-full max-w-3xl h-full max-h-[80vh] p-8 hidden" onclick="event.stopPropagation()">
+            <h2 class="text-3xl text-cyan-400 mb-6">Teknik untuk Jenjang SD</h2>
+            <div class="modal-content overflow-y-auto h-[calc(100%-6rem)] pr-4 text-lg space-y-4">
+                <h3 class="text-2xl font-bold text-cyan-300">1. Storytelling (Bercerita)</h3>
+                <p>Memberikan konteks dan tujuan yang menarik. Contoh: "Bantulah kucing ini menemukan makanannya dengan menyusun blok perintah yang benar!"</p>
+                <h3 class="text-2xl font-bold text-cyan-300 mt-4">2. Eksplorasi Terbimbing</h3>
+                <p>Guru memberikan tantangan terbuka ("Coba buat karaktermu bisa menari!") alih-alih instruksi yang kaku, mendorong kreativitas siswa.</p>
+                <h3 class="text-2xl font-bold text-cyan-300 mt-4">3. Show and Tell (Pameran Karya)</h3>
+                <p>Siswa mempresentasikan hasil karya (animasi/game) mereka di depan kelas, membangun kepercayaan diri dan menginspirasi teman-temannya.</p>
+            </div>
+        </div>
+
+        <!-- Modal SMP -->
+        <div id="modal-smp-media" class="modal-item glass-card w-full max-w-3xl h-full max-h-[80vh] p-8 hidden" onclick="event.stopPropagation()">
+            <h2 class="text-3xl text-cyan-400 mb-6">Media untuk Jenjang SMP</h2>
+            <div class="modal-content overflow-y-auto h-[calc(100%-6rem)] pr-4 text-lg space-y-4">
+                <h3 class="text-2xl font-bold text-cyan-300">1. Platform Blok yang Lebih Canggih</h3>
+                <p>Sebagai jembatan dari SD. Contoh: Scratch (versi penuh), MakeCode for Micro:bit. Platform ini bisa menampilkan padanan kode berbasis teks (JavaScript/Python).</p>
+                <h3 class="text-2xl font-bold text-cyan-300 mt-4">2. Pengenalan Koding Berbasis Teks yang Lembut</h3>
+                <p>Memperkenalkan sintaks secara bertahap. Contoh: Python dengan modul Turtle (untuk menggambar), HTML & CSS (untuk membuat web sederhana).</p>
+                <h3 class="text-2xl font-bold text-cyan-300 mt-4">3. Platform Pembuatan Aplikasi Mobile Sederhana</h3>
+                <p>Sangat relevan dengan dunia siswa. Contoh: Thunkable atau MIT App Inventor, yang menggunakan sistem blok untuk membuat aplikasi fungsional.</p>
+            </div>
+        </div>
+        <div id="modal-smp-teknik" class="modal-item glass-card w-full max-w-3xl h-full max-h-[80vh] p-8 hidden" onclick="event.stopPropagation()">
+            <h2 class="text-3xl text-cyan-400 mb-6">Teknik untuk Jenjang SMP</h2>
+            <div class="modal-content overflow-y-auto h-[calc(100%-6rem)] pr-4 text-lg space-y-4">
+                <h3 class="text-2xl font-bold text-cyan-300">1. Project-Based Learning (PBL)</h3>
+                <p>Tugas utama adalah proyek, misalnya: "Buatlah website profilmu sendiri," atau "Program Micro:bit untuk menjadi penghitung langkah."</p>
+                <h3 class="text-2xl font-bold text-cyan-300 mt-4">2. Pair Programming (Pemrograman Berpasangan)</h3>
+                <p>Dua siswa bekerja bersama di satu komputer. Satu menjadi "pengemudi" (yang mengetik), satu lagi menjadi "navigator" (yang memikirkan strategi). Ini melatih kolaborasi dan komunikasi.</p>
+                <h3 class="text-2xl font-bold text-cyan-300 mt-4">3. Debugging Challenge</h3>
+                <p>Guru sengaja memberikan kode yang salah dan menantang siswa untuk menemukan dan memperbaikinya. Ini mengajarkan bahwa kesalahan (bug) adalah bagian normal dari proses.</p>
+            </div>
+        </div>
+        
+        <!-- Modal SMA -->
+        <div id="modal-sma-media" class="modal-item glass-card w-full max-w-3xl h-full max-h-[80vh] p-8 hidden" onclick="event.stopPropagation()">
+            <h2 class="text-3xl text-cyan-400 mb-6">Media untuk Jenjang SMA</h2>
+            <div class="modal-content overflow-y-auto h-[calc(100%-6rem)] pr-4 text-lg space-y-4">
+                <h3 class="text-2xl font-bold text-cyan-300">1. Bahasa Pemrograman Standar Industri</h3>
+                <p>Fokus pada bahasa yang serbaguna. Contoh: Python (untuk web, data science, AI), JavaScript (untuk pengembangan web interaktif). Menggunakan editor profesional seperti VS Code dan Git/GitHub.</p>
+                <h3 class="text-2xl font-bold text-cyan-300 mt-4">2. Platform Pembelajaran Interaktif dan Kompetitif</h3>
+                <p>Untuk mengasah kemampuan problem-solving secara terstruktur. Contoh: HackerRank, LeetCode, atau platform lokal seperti TLX (Toki Learning Center).</p>
+                <h3 class="text-2xl font-bold text-cyan-300 mt-4">3. API (Application Programming Interface) dan Library</h3>
+                <p>Menunjukkan bagaimana programmer memanfaatkan alat yang sudah ada. Contoh: menggunakan API cuaca, library Pygame untuk game, atau Pandas untuk analisis data.</p>
+            </div>
+        </div>
+        <div id="modal-sma-teknik" class="modal-item glass-card w-full max-w-3xl h-full max-h-[80vh] p-8 hidden" onclick="event.stopPropagation()">
+            <h2 class="text-3xl text-cyan-400 mb-6">Teknik untuk Jenjang SMA</h2>
+            <div class="modal-content overflow-y-auto h-[calc(100%-6rem)] pr-4 text-lg space-y-4">
+                <h3 class="text-2xl font-bold text-cyan-300">1. Hackathon / Coding Jam</h3>
+                <p>Acara di mana siswa bekerja dalam tim untuk membuat proyek dalam waktu terbatas. Memacu kreativitas, kolaborasi, dan manajemen waktu.</p>
+                <h3 class="text-2xl font-bold text-cyan-300 mt-4">2. Studi Kasus dan Analisis Kode</h3>
+                <p>Menganalisis kode dari proyek open-source sederhana atau membedah cara kerja aplikasi populer untuk memahami praktik terbaik.</p>
+                <h3 class="text-2xl font-bold text-cyan-300 mt-4">3. Menghubungkan dengan Mata Pelajaran Lain</h3>
+                <p>Membuat proyek yang relevan dengan pelajaran lain. Contoh: simulasi Fisika, visualisasi data Matematika, atau analisis data Ilmu Sosial.</p>
+            </div>
+        </div>
+
+        <!-- Modal Rekomendasi -->
+        <div id="modal-rek-guru" class="modal-item glass-card w-full max-w-3xl h-full max-h-[80vh] p-8 hidden" onclick="event.stopPropagation()">
+            <h2 class="text-3xl text-cyan-400 mb-6">Rekomendasi: Pelatihan Guru</h2>
+            <div class="modal-content overflow-y-auto h-[calc(100%-6rem)] pr-4 text-lg">
+                <p>Pelatihan guru yang berkelanjutan adalah faktor penentu keberhasilan nomor satu. Guru tidak harus menjadi programmer ahli, tetapi mereka harus nyaman dengan cara mengajarkan berpikir komputasional dan menggunakan media yang relevan. Pemerintah harus menginvestasikan dana besar untuk pelatihan ini secara rutin dan berkualitas.</p>
+            </div>
+        </div>
+        <div id="modal-rek-kurikulum" class="modal-item glass-card w-full max-w-3xl h-full max-h-[80vh] p-8 hidden" onclick="event.stopPropagation()">
+            <h2 class="text-3xl text-cyan-400 mb-6">Rekomendasi: Kurikulum Fleksibel</h2>
+            <div class="modal-content overflow-y-auto h-[calc(100%-6rem)] pr-4 text-lg">
+                <p>Hindari kurikulum yang terlalu kaku dan hanya fokus pada satu bahasa pemrograman. Kurikulum harus memberikan kerangka berpikir komputasional sebagai inti, dan membiarkan sekolah atau guru memilih alat (bahasa/platform) yang paling sesuai dengan kondisi dan minat siswa mereka. Adaptabilitas adalah kunci.</p>
+            </div>
+        </div>
+        <div id="modal-rek-akses" class="modal-item glass-card w-full max-w-3xl h-full max-h-[80vh] p-8 hidden" onclick="event.stopPropagation()">
+            <h2 class="text-3xl text-cyan-400 mb-6">Rekomendasi: Akses & Infrastruktur</h2>
+            <div class="modal-content overflow-y-auto h-[calc(100%-6rem)] pr-4 text-lg">
+                <p>Pemerintah dan lembaga pendidikan harus menyadari bahwa tidak semua sekolah memiliki laboratorium komputer atau internet cepat. Oleh karena itu, kurikulum <strong>wajib</strong> menyertakan modul <strong>unplugged learning</strong> sebagai alternatif yang setara dan valid, bukan hanya sebagai pilihan kedua atau pengisi waktu luang.</p>
+            </div>
+        </div>
+
+        <!-- Modal Glosarium -->
+        <div id="modal-glossary" class="modal-item glass-card w-full max-w-3xl h-full max-h-[80vh] p-8 hidden" onclick="event.stopPropagation()">
+            <h2 class="text-3xl text-cyan-400 mb-6">Glosarium</h2>
+            <div class="modal-content overflow-y-auto h-[calc(100%-6rem)] pr-4 text-lg space-y-4">
+                <div>
+                    <h3 class="font-bold text-cyan-300">API (Application Programming Interface)</h3>
+                    <p>Sekumpulan aturan yang memungkinkan berbagai aplikasi perangkat lunak untuk berkomunikasi satu sama lain.</p>
+                </div>
+                <div>
+                    <h3 class="font-bold text-cyan-300">Berpikir Komputasional</h3>
+                    <p>Proses berpikir untuk memformulasikan masalah dan solusinya dalam bentuk yang dapat dieksekusi oleh komputer.</p>
+                </div>
+                <div>
+                    <h3 class="font-bold text-cyan-300">Debugging</h3>
+                    <p>Proses menemukan dan memperbaiki kesalahan (bug) dalam kode program.</p>
+                </div>
+                <div>
+                    <h3 class="font-bold text-cyan-300">Dekomposisi</h3>
+                    <p>Salah satu pilar berpikir komputasional; memecah masalah atau sistem yang kompleks menjadi bagian-bagian yang lebih kecil dan lebih mudah dikelola.</p>
+                </div>
+                <div>
+                    <h3 class="font-bold text-cyan-300">Hackathon</h3>
+                    <p>Acara di mana programmer dan individu lain berkolaborasi secara intensif dalam proyek perangkat lunak dalam waktu singkat.</p>
+                </div>
+                <div>
+                    <h3 class="font-bold text-cyan-300">Pair Programming</h3>
+                    <p>Teknik pengembangan perangkat lunak di mana dua programmer bekerja bersama di satu workstation.</p>
+                </div>
+                 <div>
+                    <h3 class="font-bold text-cyan-300">Unplugged Activity</h3>
+                    <p>Aktivitas belajar konsep informatika atau koding yang dilakukan tanpa menggunakan komputer.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- Konfigurasi dan Variabel Global ---
+            const slides = document.querySelectorAll('.slide');
+            const totalSlides = slides.length;
+            let currentSlide = 0;
+            const answers = { quiz1: 'A', quiz2: 'C', quiz3: 'C' };
+
+            const progressBar = document.getElementById('progress-bar');
+            const slideCounter = document.getElementById('slide-counter');
+            const nextBtn = document.getElementById('next-btn');
+            const prevBtn = document.getElementById('prev-btn');
+            const homeBtn = document.getElementById('home-btn');
+            const glossaryBtn = document.getElementById('glossary-btn');
+            const modalContainer = document.getElementById('modal-container');
+            const persistentUI = document.getElementById('persistent-ui');
+
+            // --- Inisialisasi Latar Belakang Gradien ---
+            const gradientContainer = document.getElementById('gradient-container');
+            for (let i = 1; i <= 5; i++) {
+                const div = document.createElement('div');
+                div.className = `gradient-layer gradient-${i}`;
+                div.id = `gradient-bg-${i}`;
+                gradientContainer.appendChild(div);
+            }
+
+            // --- Fungsi Navigasi Slide ---
+            window.goToSlide = (slideNumber) => {
+                if (slideNumber >= 0 && slideNumber < totalSlides) {
+                    slides[currentSlide].classList.remove('active-slide');
+                    slides[slideNumber].classList.add('active-slide');
+                    currentSlide = slideNumber;
+                    updateUI();
+                }
+            };
+
+            const showNextSlide = () => goToSlide(currentSlide + 1);
+            const showPrevSlide = () => goToSlide(currentSlide - 1);
+
+            // --- Fungsi Pembaruan UI ---
+            const updateUI = () => {
+                // Progress Bar
+                const progress = (currentSlide / (totalSlides - 1)) * 100;
+                progressBar.style.width = `${progress}%`;
+
+                // Slide Counter
+                slideCounter.textContent = `${currentSlide + 1} / ${totalSlides}`;
+
+                // Visibilitas Tombol Navigasi
+                prevBtn.style.display = currentSlide === 0 ? 'none' : 'block';
+                nextBtn.style.display = currentSlide === totalSlides - 1 ? 'none' : 'block';
+                
+                // UI Persisten (sembunyikan di slide judul)
+                persistentUI.style.opacity = currentSlide === 0 ? '0' : '1';
+                prevBtn.style.opacity = currentSlide === 0 || currentSlide === 1 ? '0' : '1';
+                nextBtn.style.opacity = currentSlide === totalSlides - 1 ? '0' : '1';
+                prevBtn.style.pointerEvents = currentSlide === 0 || currentSlide === 1 ? 'none' : 'auto';
+                nextBtn.style.pointerEvents = currentSlide === totalSlides - 1 ? 'none' : 'auto';
+
+
+                // Update Latar Belakang Gradien
+                document.querySelectorAll('.gradient-layer').forEach(el => el.classList.remove('active-gradient'));
+                const gradientIndex = (currentSlide % 5) + 1;
+                document.getElementById(`gradient-bg-${gradientIndex}`).classList.add('active-gradient');
+            };
+
+            // --- Fungsi Modal ---
+            window.openModal = (modalId) => {
+                modalContainer.classList.remove('hidden');
+                document.querySelectorAll('.modal-item').forEach(modal => modal.classList.add('hidden'));
+                document.getElementById(modalId).classList.remove('hidden');
+            };
+
+            window.closeAllModals = () => {
+                modalContainer.classList.add('hidden');
+                document.querySelectorAll('.modal-item').forEach(modal => modal.classList.add('hidden'));
+            };
+
+            // --- Logika Kuis ---
+            window.checkAnswer = (quizId, selectedOption) => {
+                const correct = selectedOption === answers[quizId];
+                const options = document.querySelectorAll(`#${quizId}-options .quiz-option`);
+                const feedback = document.getElementById(`feedback-${quizId}`);
+
+                options.forEach(option => {
+                    option.classList.add('disabled');
+                    if (option.textContent.startsWith(selectedOption)) {
+                        option.classList.add(correct ? 'correct' : 'incorrect');
+                    }
+                    if (option.textContent.startsWith(answers[quizId])) {
+                         option.classList.add('correct');
+                    }
+                });
+                
+                feedback.textContent = correct ? "Jawaban Benar!" : "Jawaban Salah.";
+                feedback.style.color = correct ? '#10B981' : '#F87171';
+            };
+
+            // --- Event Listeners ---
+            nextBtn.addEventListener('click', showNextSlide);
+            prevBtn.addEventListener('click', showPrevSlide);
+            homeBtn.addEventListener('click', () => goToSlide(1));
+            glossaryBtn.addEventListener('click', () => openModal('modal-glossary'));
+            document.addEventListener('keydown', (e) => {
+                if (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA') return;
+                if (e.key === 'ArrowRight' && currentSlide < totalSlides - 1) showNextSlide();
+                if (e.key === 'ArrowLeft' && currentSlide > 0) showPrevSlide();
+                if (e.key === 'Escape') closeAllModals();
+            });
+
+            // --- Animasi Partikel ---
+            const canvas = document.getElementById('particle-canvas');
+            const ctx = canvas.getContext('2d');
+            let particles = [];
+
+            const resizeCanvas = () => {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            };
+
+            class Particle {
+                constructor() {
+                    this.x = Math.random() * canvas.width;
+                    this.y = Math.random() * canvas.height;
+                    this.vx = (Math.random() - 0.5) * 0.5;
+                    this.vy = (Math.random() - 0.5) * 0.5;
+                    this.radius = Math.random() * 1.5 + 1;
+                }
+                update() {
+                    this.x += this.vx;
+                    this.y += this.vy;
+                    if (this.x < 0 || this.x > canvas.width) this.vx *= -1;
+                    if (this.y < 0 || this.y > canvas.height) this.vy *= -1;
+                }
+                draw() {
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                    ctx.fillStyle = 'rgba(0, 170, 255, 0.7)';
+                    ctx.fill();
+                }
+            }
+
+            const createParticles = () => {
+                particles = [];
+                const particleCount = Math.floor(canvas.width * canvas.height / 15000);
+                for (let i = 0; i < particleCount; i++) {
+                    particles.push(new Particle());
+                }
+            };
+
+            const connectParticles = () => {
+                for (let i = 0; i < particles.length; i++) {
+                    for (let j = i + 1; j < particles.length; j++) {
+                        const dx = particles[i].x - particles[j].x;
+                        const dy = particles[i].y - particles[j].y;
+                        const distance = Math.sqrt(dx * dx + dy * dy);
+                        if (distance < 120) {
+                            ctx.beginPath();
+                            ctx.moveTo(particles[i].x, particles[i].y);
+                            ctx.lineTo(particles[j].x, particles[j].y);
+                            ctx.strokeStyle = `rgba(0, 170, 255, ${1 - distance / 120})`;
+                            ctx.lineWidth = 0.5;
+                            ctx.stroke();
+                        }
+                    }
+                }
+            };
+
+            const animate = () => {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                particles.forEach(p => {
+                    p.update();
+                    p.draw();
+                });
+                connectParticles();
+                requestAnimationFrame(animate);
+            };
+
+            window.addEventListener('resize', () => {
+                resizeCanvas();
+                createParticles();
+            });
+
+            // --- Inisialisasi Awal ---
+            resizeCanvas();
+            createParticles();
+            animate();
+            updateUI();
+        });
+    </script>
+</body>
+</html>
